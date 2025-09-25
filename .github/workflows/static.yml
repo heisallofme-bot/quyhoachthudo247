@@ -1,0 +1,244 @@
+<!--
+HoangTran - Static HTML/CSS/JS
+File: iquyhoach-static.html
+
+- Single self-contained HTML file using Tailwind CDN + Leaflet for the interactive map.
+- To run: save as iquyhoach-static.html and open in a browser (or serve from a simple static server).
+- Replace placeholder tiles/WMS/GeoJSON with real endpoints for production.
+-->
+
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>iQuyHoach — Tra cứu quy hoạch (Static)</title>
+
+  <!-- Tailwind CDN for quick styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    /* small extra styles */
+    #map { height: 640px; }
+    .leaflet-container { font-family: inherit; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+  <!-- Header -->
+  <header class="bg-white shadow sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+      <div class="flex items-center gap-4">
+        <div class="w-10 h-10 bg-gradient-to-br from-green-600 to-teal-500 rounded-md flex items-center justify-center text-white font-bold">Q</div>
+        <div>
+          <div class="font-semibold">iQuyHoach</div>
+          <div class="text-xs text-slate-500">Tra cứu quy hoạch — demo tĩnh</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="text-sm text-slate-600">Hotline: <a href="tel:0848424468" class="font-medium text-indigo-600">0848424468</a></div>
+        <div id="acctBadge" class="px-3 py-1 rounded-md bg-indigo-600 text-white">FREE</div>
+        <button id="openRegister" class="px-4 py-2 rounded-md border">Đăng ký</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+    <!-- Left controls -->
+    <aside class="lg:col-span-1 space-y-6">
+      <div class="bg-white p-4 rounded-2xl shadow">
+        <h3 class="font-semibold">Chế độ tài khoản</h3>
+        <p class="text-sm text-slate-600 mt-2">Một số tính năng bị giới hạn trên phiên bản demo tĩnh.</p>
+        <div class="mt-4 flex gap-2">
+          <button class="acctBtn px-3 py-2 rounded-md border" data-acct="FREE">FREE</button>
+          <button class="acctBtn px-3 py-2 rounded-md border" data-acct="BASIC">BASIC</button>
+          <button class="acctBtn px-3 py-2 rounded-md border" data-acct="VIP">VIP</button>
+        </div>
+
+        <hr class="my-4" />
+        <h4 class="font-medium">Tính năng</h4>
+        <ul class="text-sm text-slate-600 mt-2 space-y-1">
+          <li>Mức zoom khả dụng: <span id="zoomLevel">16/22</span></li>
+          <li>Bản đồ phân khu, chi tiết (demo)</li>
+          <li>Tra cứu thửa (giả lập)</li>
+        </ul>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow">
+        <h3 class="font-semibold">Lớp bản đồ</h3>
+        <div class="mt-3 space-y-2">
+          <label class="flex items-center gap-2"><input type="checkbox" class="layerToggle" data-layer="pdk" checked/> Quy hoạch phân khu</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="layerToggle" data-layer="dc" /> Bản đồ địa chính</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="layerToggle" data-layer="gt" checked/> Giao thông</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="layerToggle" data-layer="cv" /> Cây xanh</label>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow">
+        <h3 class="font-semibold">Chú giải</h3>
+        <div class="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-700">
+          <div class="flex items-center gap-2"><div class="w-4 h-4 bg-green-400 rounded-sm" /> Đất cây xanh</div>
+          <div class="flex items-center gap-2"><div class="w-4 h-4 bg-yellow-300 rounded-sm" /> Đất ở</div>
+          <div class="flex items-center gap-2"><div class="w-4 h-4 bg-blue-300 rounded-sm" /> Giao thông</div>
+          <div class="flex items-center gap-2"><div class="w-4 h-4 bg-rose-300 rounded-sm" /> Dịch vụ</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow">
+        <h3 class="font-semibold">Gói VIP (demo)</h3>
+        <div class="mt-3 space-y-3">
+          <div class="border rounded-lg p-3 flex justify-between items-center">
+            <div>
+              <div class="font-semibold">VIP 3 - 12 tháng</div>
+              <div class="text-xs text-slate-500">990.000 đ</div>
+            </div>
+            <button class="px-3 py-1 rounded-md bg-indigo-600 text-white text-sm" id="buyVip">Đăng ký</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Map & right column -->
+    <section class="lg:col-span-3 space-y-6">
+      <div class="bg-white rounded-2xl shadow overflow-hidden">
+        <div id="map"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white p-4 rounded-2xl shadow">
+          <h4 class="font-semibold">Tra cứu thửa đất</h4>
+          <p class="text-sm text-slate-500 mt-2">Nhập số tờ, số thửa hoặc địa chỉ (giả lập).</p>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <input id="soTo" class="p-2 rounded-md border" placeholder="Số tờ" />
+            <input id="soThua" class="p-2 rounded-md border" placeholder="Số thửa" />
+            <button id="searchParcel" class="px-3 py-2 rounded-md bg-indigo-600 text-white">Tra cứu</button>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow">
+          <h4 class="font-semibold">Lớp dữ liệu</h4>
+          <p class="text-sm text-slate-500 mt-2">Quận, Phường, Phân khu</p>
+          <div class="mt-3 text-sm text-slate-700">Ví dụ: Ba Đình, Hoàn Kiếm, Cầu Giấy, Đống Đa...</div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow">
+          <h4 class="font-semibold">Xuất phiếu quy hoạch</h4>
+          <p class="text-sm text-slate-500 mt-2">Tính năng này chỉ hoạt động khi tài khoản VIP (demo).</p>
+          <div class="mt-3">
+            <button id="exportPdf" class="px-3 py-2 rounded-md bg-indigo-600 text-white">Xuất phiếu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-300 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between gap-6">
+      <div>
+        <div class="font-semibold text-white">iQuyHoach</div>
+        <div class="mt-2 text-sm">Hotline: 093.247.91.91</div>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="#" class="text-sm hover:text-white">Chính sách</a>
+        <a href="#" class="text-sm hover:text-white">Điều khoản</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Register / Buy modal (hidden by default) -->
+  <div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+      <h3 class="font-semibold">Đăng ký VIP (demo)</h3>
+      <p class="text-sm text-slate-600 mt-2">Hệ thống demo không thực hiện thanh toán. Nhấn "Mua" để kích hoạt chế độ VIP trên giao diện.</p>
+      <div class="mt-4 grid gap-2">
+        <button id="modalBuy" class="px-3 py-2 rounded-md border">Mua (Fake)</button>
+        <button id="modalClose" class="mt-3 px-3 py-2 rounded-md border">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Basic map init
+    const map = L.map('map').setView([21.0278, 105.8342], 12);
+    const base = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Mock layers (empty LayerGroups for demo; replace with WMS/TileLayers/GeoJSON)
+    const layers = {
+      pdk: L.layerGroup().addTo(map),
+      dc: L.layerGroup(),
+      gt: L.layerGroup().addTo(map),
+      cv: L.layerGroup()
+    };
+
+    // Add a demo marker
+    L.marker([21.0278, 105.8342]).addTo(map).bindPopup('Hà Nội - Trung tâm');
+
+    // Layer toggle handlers
+    document.querySelectorAll('.layerToggle').forEach(cb => {
+      cb.addEventListener('change', (e) => {
+        const key = e.target.dataset.layer;
+        if (e.target.checked) layers[key].addTo(map); else map.removeLayer(layers[key]);
+      });
+    });
+
+    // Account buttons
+    function setAccount(a) {
+      document.getElementById('acctBadge').textContent = a;
+      document.querySelectorAll('.acctBtn').forEach(b => b.classList.remove('bg-slate-100'));
+      document.querySelectorAll('.acctBtn').forEach(b => { if (b.dataset.acct===a) b.classList.add('bg-slate-100'); });
+      const zoomText = document.getElementById('zoomLevel');
+      if (a==='VIP') zoomText.textContent = '22/22';
+      else if (a==='BASIC') zoomText.textContent = '18/22';
+      else zoomText.textContent = '16/22';
+    }
+    document.querySelectorAll('.acctBtn').forEach(b => b.addEventListener('click', () => setAccount(b.dataset.acct)));
+
+    // Modal
+    const modal = document.getElementById('modal');
+    document.getElementById('openRegister').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('modalClose').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('modalBuy').addEventListener('click', () => {
+      setAccount('VIP');
+      modal.classList.add('hidden');
+      alert('Đăng ký (giả lập) thành công — bạn đang ở chế độ VIP.');
+    });
+
+    document.getElementById('buyVip').addEventListener('click', () => modal.classList.remove('hidden'));
+
+    // Fake parcel search
+    document.getElementById('searchParcel').addEventListener('click', () => {
+      const to = document.getElementById('soTo').value || '---';
+      const thua = document.getElementById('soThua').value || '---';
+      alert(`Kết quả giả lập:
+Số tờ: ${to}
+Số thửa: ${thua}
+(Để tích hợp thật, cần API tra cứu bản đồ địa chính.)`);
+    });
+
+    // Export PDF (demo) - just creates a print window with summary
+    document.getElementById('exportPdf').addEventListener('click', () => {
+      const acct = document.getElementById('acctBadge').textContent;
+      if (acct !== 'VIP') { alert('Chức năng xuất phiếu chỉ dành cho tài khoản VIP.'); return; }
+      const w = window.open('', '_blank');
+      w.document.write('<html><head><title>Phiếu Quy hoạch</title></head><body>');
+      w.document.write('<h1>Phiếu quy hoạch - Demo</h1>');
+      w.document.write('<p>Hệ thống demo — dữ liệu thực tế không có trong phiên bản tĩnh.</p>');
+      w.document.write('<button onclick="window.print()">In/Save PDF</button>');
+      w.document.write('</body></html>');
+      w.document.close();
+    });
+
+  </script>
+</body>
+</html>
